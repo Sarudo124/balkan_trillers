@@ -50,9 +50,12 @@ INTERVALS: dict[str, tuple[tuple[int, ...], tuple[int, ...]]] = {
     "PRALL":    ((1, 2, 3), ()),
     "MORDENT":  ((), (1, 2)),
     "TRILL":    ((1, 2), ()),
-    "TRILL_UD": ((1, 2), (1, 2)),     # 2 x 2 Kombinationen
+    "TRILL_UD": ((1, 2, 3), (1, 2)),  # 3 x 2 Kombinationen, z. B. G B G Fis G
 }
 assert INTERVALS.keys() == ORNAMENTS.keys(), "jedes Ornament braucht Intervalle"
+
+# Tonumfang Diskant eines 120-Bass-Akkordeons (41 Tasten): F3 .. A6
+KEYBOARD = (53, 93)
 
 # alle vorkommenden Abstände (fürs Vokabular)
 UP_INTERVALS = tuple(sorted({i for up, _ in INTERVALS.values() for i in up}))

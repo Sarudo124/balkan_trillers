@@ -23,7 +23,7 @@ from pathlib import Path
 
 import numpy as np
 
-from ornaments import (INTERVALS, ORNAMENTS, OrnamentedNote, Rest, build_vocab,
+from ornaments import (INTERVALS, KEYBOARD, ORNAMENTS, OrnamentedNote, Rest, build_vocab,
                        expand_ornament, midi_to_name, n_fast_notes, to_tokens)
 from synth import augment, render, write_wav
 
@@ -105,7 +105,9 @@ def random_examples(out: Path, n: int, seed: int, context: bool, p_plain: float)
             fast = ([float(base * rng.uniform(0.6, 1.4)) for _ in range(n_fast_notes(orn))]
                     if orn else None)
             note = OrnamentedNote(
-                main_midi=int(rng.integers(55, 89)),          # G3 .. E6
+                # Hauptnote so wählen, dass Hilfsnoten (bis 3 Halbtöne) und
+                # Nachbarnoten (bis 4 Halbtöne) noch auf der Tastatur liegen
+                main_midi=int(rng.integers(KEYBOARD[0] + 4, KEYBOARD[1] - 4 + 1)),
                 duration=int(rng.choice([4, 6, 8])) * sixteenth,
                 ornament=orn,
                 up=up,

@@ -52,9 +52,9 @@ M = Hauptnote, U = Hilfsnote oben, L = Hilfsnote unten. Alle beginnen auf der Ha
 | `PRALL` (Pralltriller) | M U M | D5 E5 D5 | oben 1, 2 oder 3 Halbtöne | 3 |
 | `MORDENT` | M L M | D5 C5 D5 | unten 1 oder 2 | 2 |
 | `TRILL` (Triller) | M U M U M | D5 E5 D5 E5 D5 | oben 1 oder 2 | 2 |
-| `TRILL_UD` (Triller oben + unten) | M U M L M | D5 E5 D5 C#5 D5 | oben 1/2 × unten 1/2 | 4 |
+| `TRILL_UD` (Triller oben + unten) | M U M L M | D5 E5 D5 C#5 D5 | oben 1/2/3 × unten 1/2 | 6 |
 
-→ 11 Varianten + „kein Ornament“
+→ 13 Varianten + „kein Ornament“
 
 ## Tokens → Zahlen
 
@@ -124,6 +124,8 @@ Jede Variante einmal auf D5, 90 BPM, 70 ms pro Triller-Ton, ohne Effekte.
 | `00008.wav` | `TRILL_UD` oben 1, unten 2 | D5 D#5 D5 C5 D5 |
 | `00009.wav` | `TRILL_UD` oben 2, unten 1 | D5 E5 D5 C#5 D5 |
 | `00010.wav` | `TRILL_UD` oben 2, unten 2 | D5 E5 D5 C5 D5 |
+| `00011.wav` | `TRILL_UD` oben 3, unten 1 | D5 F5 D5 C#5 D5 |
+| `00012.wav` | `TRILL_UD` oben 3, unten 2 | D5 F5 D5 C5 D5 |
 
 Spektrogramm-Bilder dazu: `data/showcase/features/000xx.png`
 
@@ -131,9 +133,9 @@ Spektrogramm-Bilder dazu: `data/showcase/features/000xx.png`
 
 Jedes Beispiel: **normale Note · (Pause) · Note mit Ornament · (Pause) · normale Note**
 
-- Ornament: eine der 11 Varianten (alle gleich oft), in 15 % der Fälle keins
+- Ornament: eine der 13 Varianten (alle gleich oft), in 15 % der Fälle keins
 - Pausen: je 30 % Wahrscheinlichkeit, 50–400 ms
-- Hauptnote G3–E6, Notenlängen aus Tempo 70–160 BPM
+- alle Töne im Umfang eines 120-Bass-Akkordeons (Diskant F3–A6), Notenlängen aus Tempo 70–160 BPM
 - Triller-Töne 25–125 ms, jeder einzeln unterschiedlich lang
 - Klang: Musette (2–3 leicht verstimmte Zungen) oder eine Zunge, Klangfarbe und Stimmung zufällig
 
@@ -150,7 +152,7 @@ Nicht im Repo (79 MB), aber exakt reproduzierbar, siehe Befehle unten.
 
 ### Prüfung
 
-`check_pitches.py` misst die Tonhöhe jedes Tons im Audio nach: Showcase 100 %, Zufallsdaten 99,8 % korrekt
+`check_pitches.py` misst die Tonhöhe jedes Tons im Audio nach: Showcase 100 %, Zufallsdaten 99,9 % korrekt
 (die wenigen Abweichungen sind sehr kurze, tiefe Töne, bei denen die Messung an ihre Grenze kommt).
 
 ---
@@ -160,7 +162,7 @@ Nicht im Repo (79 MB), aber exakt reproduzierbar, siehe Befehle unten.
 Benötigt nur Python und `numpy`.
 
 ```bash
-python make_synthetic_data.py showcase --out data/showcase                          # 11 Beispiele
+python make_synthetic_data.py showcase --out data/showcase                          # 13 Beispiele
 python make_synthetic_data.py random --n 300 --context --out data/random_test       # Zufallsdaten
 python audio_to_vectors.py data/showcase --png                                      # Vektoren (+ Bilder)
 python check_pitches.py data/showcase                                               # Prüfung

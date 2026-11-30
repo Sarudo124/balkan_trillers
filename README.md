@@ -157,23 +157,56 @@ Nicht im Repo (79 MB), aber exakt reproduzierbar, siehe Befehle unten.
 
 ## Befehle
 
-Datenerzeugung und Feature-Extraktion benötigen Python und `numpy`. Modell, Training und Transkription benötigen zusätzlich `torch`.
+Der neue Datengenerator benötigt Rust/Cargo (ab 1.83), aber keine externen Crates und kein Python. Feature-Extraktion benötigt Python und `numpy`; Modell und Training zusätzlich `torch`.
 
 ```bash
+# Auf einem Compute-Node: genau 5000 Trainings- und 500 Test-WAVs erzeugen
+./generate_data.sh -training_data 5000 -test_data 500
+
+# Alternativ vom Projektverzeichnis aus auf dem WebSci-Cluster einreichen
+sbatch generate_data_cluster.sh -training_data 5000 -test_data 500
+
+# Bestehende Feature-Extraktion und Training bleiben in Python
 python -m pip install -r requirements.txt
+python audio_to_vectors.py data/training
+python audio_to_vectors.py data/test
+python train_seq2seq.py data/training --output models/seq2seq.pt --epochs 30
 
-# Daten erzeugen und die 128-dimensionalen Log-Mel-Features schreiben
-python make_synthetic_data.py random --n 5000 --context --out data/train
-python audio_to_vectors.py data/train
-
-# Ein kausales Encoder-Decoder-Modell trainieren und den besten Checkpoint speichern
-python train_seq2seq.py data/train --output models/seq2seq.pt --epochs 30
+# Labels gegen synthetisches Audio prüfen (keine Trainingsdaten verändern)
+python check_pitches.py data/test
 
 # Ein WAV mit dem gespeicherten Modell in Notations-Tokens transkribieren
 python transcribe.py data/showcase/wav/00000.wav --model models/seq2seq.pt
 ```
 
 `train_seq2seq.py` liest `dataset.jsonl`, stapelt unterschiedlich lange Audio- und Token-Sequenzen zu Batches auf und maskiert nur das hinzugefügte Padding. Es nutzt Teacher Forcing beim Training und greedy decoding (`argmax`) bei der Transkription.
+
+Der Rust-Generator schreibt pro Split `wav/`, `labels.jsonl` und `vocab.txt` nach `data/training` bzw. `data/test`. Die Mengen zählen gelabelte WAV-Dateien, nicht Noten oder Frames. Negative Mengen, fehlende oder doppelte Parameter werden abgelehnt; Null erzeugt einen leeren Split. Bestehende, nichtleere Splits werden nicht überschrieben. `data/showcase` bleibt unverändert. Ausgabeverzeichnisse werden erst nach vollständiger Erzeugung veröffentlicht; Fehler werden nicht als vollständiger Datensatz ausgegeben.
+
+Training und Test verwenden getrennte deterministische Zufallsfolgen (Seeds 42/43). Der Generator hält nur ein Beispiel im Speicher. Testdaten bleiben vom Training und dessen internem Validierungssplit getrennt; `data/test` nicht zur Auswahl des besten Checkpoints verwenden.
+
+### Konservative Ornament-Definitionen des Rust-Generators
+
+M = Hauptnote, U/L = obere/untere Hilfsnote. Alle Muster beginnen auf der Hauptnote und enden auf ihr. Pro 11 Beispielen werden die zehn Varianten und eine unverzierte Note in zufälliger Reihenfolge abgedeckt; kleinere Splits können nicht alle Varianten enthalten.
+
+| Label | Gespieltes Muster | Intervalle in Halbtönen | Varianten |
+|---|---|---|---:|
+| `PRALL` | M U M | oben 1 oder 2 | 2 |
+| `MORDENT` | M L M | unten 1 oder 2 | 2 |
+| `TRILL` | M U M U M | oben 1 oder 2 | 2 |
+| `TRILL_UD` | M U M L M | oben 1/2 × unten 1/2 | 4 |
+
+`TRILL_UD` ist das projektspezifische kombinierte obere/untere Muster, kein universeller Ornamentname. Der Rust-Generator erzeugt kein `PRALL UP_3`; das bisherige 142-Token-Vokabular bleibt dennoch bytegleich erhalten, damit IDs kompatibel bleiben. Der ältere Python-Generator und der Showcase behalten ihre bisherigen Definitionen. Das Profil ist vollständig für diese zehn Intervallkombinationen, nicht für alle Stile, Starttöne oder beliebig langen Triller.
+
+Grundlage: [MEI-Ornamentdefinitionen](https://music-encoding.org/guidelines/v3/content/cmnornaments.html), [Bulgarische Pralls](https://goldov.com/butterw/tutorial/tutorial.old1/ptrip3.html), [Triller](https://goldov.com/butterw/tutorial/tutorial.old1/trills.html) und [Mordent-Timing](https://goldov.com/butterw/tutorial/tutorial.old1/mordents.html). Chromatische Hilfsnoten sind zulässig; es wird keine beliebige Tonfolge als Ornament etikettiert.
+
+Klang: additive Akkordeon-Synthese bei 24 kHz, Mono, 16-bit PCM; eine oder drei leicht verstimmte Zungen, zufällige Klangfarbe/Stimmung, Balg-Hüllkurve sowie Hochpass, kurze Echos, Rauschen und Aufnahmepegel. Tempo, Tonhöhe, Notendauer und die einzelnen schnellen Ornamenttöne variieren. Labels entstehen aus demselben Notenplan wie das Audio, nicht aus nachträglicher Schätzung.
+
+Das Slurm-Script verwendet die im WebSci-Leitfaden dokumentierte Partition `4090` und reserviert einen Compute-Node mit einer GPU; die Synthese selbst läuft auf der CPU. Nicht auf dem Login-Node große Datensätze erzeugen. Rust/Cargo muss dort verfügbar sein. Ein kompilierter Linux-Binary kann anschließend ohne Rust-Laufzeit verwendet werden. Der RAM-Bedarf ist pro Beispiel begrenzt; WAV-Dateien können bei großen Mengen viele GB belegen.
+
+```bash
+cargo test --offline --manifest-path data_generator/Cargo.toml
+```
 
 Das Modell steht in `seq2seq_model.py`: zwei kausale Encoder-Blöcke und zwei Decoder-Blöcke, jeweils mit explizit implementierter Multi-Head Attention. Der Encoder darf nur frühere Audio-Frames lesen; der Decoder darf nur frühere Notations-Tokens lesen und liest Encoder-Memory mit Cross-Attention.
 
@@ -190,3 +223,6 @@ Das Modell steht in `seq2seq_model.py`: zwei kausale Encoder-Blöcke und zwei De
 | `transcribe.py` | WAV → greedy Notations-Tokens mit einem Checkpoint |
 | `requirements.txt` | Python-Abhängigkeiten für Modell, Training und Transkription |
 | `check_pitches.py` | Kontrolle: passt das Audio zu den Labels? |
+| `generate_data.sh` | Rust-Generator mit Trainings-/Testmengen starten |
+| `generate_data_cluster.sh` | Datenerzeugung über Slurm einreichen |
+| `data_generator/` | dependency-freie Synthese, WAV-Writer und JSONL-Labels in Rust |

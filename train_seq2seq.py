@@ -19,7 +19,7 @@ from seq2seq_model import ModelConfig, Seq2SeqTransformer
 
 @dataclass
 class TrainConfig:
-    data_dir: str = "data/train"
+    data_dir: str = "data/training"
     output: str = "models/seq2seq.pt"
     epochs: int = 30
     batch_size: int = 8
@@ -180,7 +180,7 @@ def train(config: TrainConfig) -> None:
 
 def main() -> None:
     parser = argparse.ArgumentParser()
-    parser.add_argument("data_dir", nargs="?", default="data/train")
+    parser.add_argument("data_dir", nargs="?", default="data/training")
     parser.add_argument("--output", default="models/seq2seq.pt")
     parser.add_argument("--epochs", type=int, default=30)
     parser.add_argument("--batch-size", type=int, default=8)

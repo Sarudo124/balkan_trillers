@@ -157,14 +157,27 @@ Nicht im Repo (79 MB), aber exakt reproduzierbar, siehe Befehle unten.
 
 ## Befehle
 
-Benötigt nur Python und `numpy`.
+Datenerzeugung und Feature-Extraktion benötigen Python und `numpy`. Modell, Training und Transkription benötigen zusätzlich `torch`.
 
 ```bash
-python make_synthetic_data.py showcase --out data/showcase                          # 11 Beispiele
-python make_synthetic_data.py random --n 300 --context --out data/random_test       # Zufallsdaten
-python audio_to_vectors.py data/showcase --png                                      # Vektoren (+ Bilder)
-python check_pitches.py data/showcase                                               # Prüfung
+python -m pip install -r requirements.txt
+
+# Daten erzeugen und die 128-dimensionalen Log-Mel-Features schreiben
+python make_synthetic_data.py random --n 5000 --context --out data/train
+python audio_to_vectors.py data/train
+
+# Ein kausales Encoder-Decoder-Modell trainieren und den besten Checkpoint speichern
+python train_seq2seq.py data/train --output models/seq2seq.pt --epochs 30
+
+# Ein WAV mit dem gespeicherten Modell in Notations-Tokens transkribieren
+python transcribe.py data/showcase/wav/00000.wav --model models/seq2seq.pt
 ```
+
+`train_seq2seq.py` liest `dataset.jsonl`, stapelt unterschiedlich lange Audio- und Token-Sequenzen zu Batches auf und maskiert nur das hinzugefügte Padding. Es nutzt Teacher Forcing beim Training und greedy decoding (`argmax`) bei der Transkription.
+
+Das Modell steht in `seq2seq_model.py`: zwei kausale Encoder-Blöcke und zwei Decoder-Blöcke, jeweils mit explizit implementierter Multi-Head Attention. Der Encoder darf nur frühere Audio-Frames lesen; der Decoder darf nur frühere Notations-Tokens lesen und liest Encoder-Memory mit Cross-Attention.
+
+`audio_to_vectors.py` verarbeitet derzeit eine vollständige Datei mit zentrierten FFT-Fenstern und einer auf die ganze Datei bezogenen Pegelnormalisierung. Das Modell ist deshalb kausal, aber dieser CLI-Workflow ist noch keine echte Streaming-Transkription.
 
 | Datei | macht |
 |---|---|
@@ -172,4 +185,8 @@ python check_pitches.py data/showcase                                           
 | `synth.py` | Noten → Akkordeon-Audio, Augmentation |
 | `make_synthetic_data.py` | Notenblätter auswürfeln, alles zusammen erzeugen |
 | `audio_to_vectors.py` | Audio → Vektoren |
+| `seq2seq_model.py` | explizites kausales Encoder-Decoder-Transformer-Modell |
+| `train_seq2seq.py` | Feature-Datensatz laden, Modell trainieren und Checkpoint speichern |
+| `transcribe.py` | WAV → greedy Notations-Tokens mit einem Checkpoint |
+| `requirements.txt` | Python-Abhängigkeiten für Modell, Training und Transkription |
 | `check_pitches.py` | Kontrolle: passt das Audio zu den Labels? |

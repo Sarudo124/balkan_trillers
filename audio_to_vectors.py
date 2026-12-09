@@ -32,13 +32,13 @@ from synth import read_wav
 
 # --------------------------------------------------------------- Parameter
 SR = 24000
-N_FFT = 2048        # Fenster 85 ms  -> Frequenzauflösung 11.7 Hz
+N_FFT = 1024        # Fenster 43 ms  -> Frequenzauflösung 23.4 Hz
 HOP = 240           # Schritt 10 ms  -> 100 Vektoren pro Sekunde
 N_MELS = 128
 FMIN, FMAX = 50.0, 8000.0
-# Zielkonflikt: längeres Fenster = Halbtöne besser trennbar (tiefe Noten liegen
-# nur ~10 Hz auseinander), aber kurze Ornament-Noten (40-100 ms) verschmieren.
-# -> Ausprobieren! N_FFT=1024 ist schärfer in der Zeit, unschärfer in Tonhöhe.
+# Zielkonflikt: längeres Fenster = Halbtöne besser trennbar, aber schnelle
+# Triller-Töne (bis 33 ms bei 180 BPM) verschmieren. 43 ms ist der Kompromiss:
+# Halbtöne bleiben über die Obertöne trennbar (docs/audio_analysis.md).
 
 
 # --------------------------------------------------------------- 2. STFT

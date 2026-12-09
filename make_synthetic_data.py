@@ -23,14 +23,14 @@ from pathlib import Path
 
 import numpy as np
 
-from ornaments import (INTERVALS, KEYBOARD, ORNAMENTS, OrnamentedNote, Rest, build_vocab,
+from ornaments import (INTERVALS, KEYBOARD, ORNAMENTS, START, OrnamentedNote, Rest, build_vocab,
                        expand_ornament, midi_to_name, n_fast_notes, to_tokens)
 from synth import augment, render, write_wav
 
 SR = 24000          # MERT arbeitet auch mit 24 kHz -> später direkt vergleichbar
 
 
-def score_to_notes(score: list[OrnamentedNote | Rest], start: float = 0.2):
+def score_to_notes(score: list[OrnamentedNote | Rest], start: float = START):
     """Notenblatt -> gespielte Noten (mit Startzeiten). Pausen = nur Zeit vergeht."""
     played, t = [], start
     for n in score:

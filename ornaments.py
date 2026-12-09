@@ -136,32 +136,38 @@ def expand_ornament(n: OrnamentedNote, onset: float) -> list[Note]:
 # ---------------------------------------------------------------------------
 # 3. Tokens (Antwort auf "How do we represent each note as a token?")
 # ---------------------------------------------------------------------------
-# Idee: Jede Eigenschaft einer Note ist EIN Token (wie ein Wort im Satz).
-#   normale Note:       NOTE_D5 TIME_400
-#   Note mit Ornament:  ORN_PRALL NOTE_D5 UP_1 TIME_400
-#   Pause:              REST TIME_200
-#
-# TIME_x = Dauer der ganzen Note in Millisekunden, gerundet auf 50 ms.
-# Bei einer Note mit Ornament zählt die GESAMTE Note (alle Ornament-Töne +
-# ausgehaltene Hauptnote) -- die einzelnen schnellen Töne stehen nicht drin.
-# Bewusst echte Zeit statt Notenwerten (Viertel, Achtel ...): Notenwerte
-# setzen ein bekanntes Tempo voraus, das man einer kurzen Aufnahme nicht
-# anhören kann (Viertel bei 80 BPM = Halbe bei 160 BPM = 0,75 s).
+# Format B (docs/design_decisions.md): absolute Zeit + Ornament-Label.
+#   <bos> AT_200 NOTE_D5  AT_600 ORN_PRALL NOTE_E5 UP_1  AT_1250 REST  AT_1400 NOTE_C5  AT_1800 <eos>
+# AT_x = das Ereignis beginnt x ms nach Clip-Anfang (50-ms-Raster) und gilt
+# bis zum nächsten AT_. Das letzte AT_ markiert das Ende der letzten Note.
+# AT_x entspricht Audio-Vektor x / 10.
 SPECIAL_TOKENS = ["<pad>", "<bos>", "<eos>"]
-TIME_STEP_MS = 50
-TIME_MAX_MS = 4000
+AT_STEP_MS = 50
+AT_MAX_MS = 5000
+START = 0.2                      # Stille vor der ersten Note (s), wie im Rust-Generator
 
 
-def time_token(seconds: float) -> str:
-    """0.385 s -> 'TIME_400'  (auf 50 ms gerundet, 50 ... 4000)"""
-    ms = round(seconds * 1000 / TIME_STEP_MS) * TIME_STEP_MS
-    ms = min(max(ms, TIME_STEP_MS), TIME_MAX_MS)
-    return f"TIME_{ms}"
+def at_ms(seconds: float) -> int:
+    """0.385 s -> 400 (auf 50 ms gerundet, 0 ... 5000)"""
+    ms = round(seconds * 1000 / AT_STEP_MS) * AT_STEP_MS
+    if not 0 <= ms <= AT_MAX_MS:
+        raise ValueError(f"Zeitpunkt {seconds:.3f} s außerhalb des Vokabulars")
+    return ms
 
 
-def to_tokens(score: list[OrnamentedNote | Rest]) -> list[str]:
-    tokens = ["<bos>"]
+def to_tokens(score: list[OrnamentedNote | Rest], start: float = START) -> list[str]:
+    tokens, t, last = ["<bos>"], start, -1
+
+    def push_at(seconds):
+        nonlocal last
+        ms = at_ms(seconds)
+        if ms <= last:
+            raise ValueError("zwei Ereignisse im selben AT_-Raster")
+        last = ms
+        tokens.append(f"AT_{ms}")
+
     for n in score:
+        push_at(t)
         if isinstance(n, Rest):
             tokens.append("REST")
         elif n.ornament is not None:
@@ -174,7 +180,8 @@ def to_tokens(score: list[OrnamentedNote | Rest]) -> list[str]:
                 tokens.append(f"DOWN_{n.down}")
         else:
             tokens.append(f"NOTE_{midi_to_name(n.main_midi)}")
-        tokens.append(time_token(n.duration))
+        t += n.duration
+    push_at(t)
     tokens.append("<eos>")
     return tokens
 
@@ -187,7 +194,7 @@ def build_vocab(midi_range=range(48, 97)) -> list[str]:
     vocab += [f"NOTE_{midi_to_name(m)}" for m in midi_range]
     vocab += [f"UP_{i}" for i in UP_INTERVALS]
     vocab += [f"DOWN_{i}" for i in DOWN_INTERVALS]
-    vocab += [f"TIME_{ms}" for ms in range(TIME_STEP_MS, TIME_MAX_MS + 1, TIME_STEP_MS)]
+    vocab += [f"AT_{ms}" for ms in range(0, AT_MAX_MS + 1, AT_STEP_MS)]
     return vocab
 
 
